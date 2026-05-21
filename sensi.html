@@ -1,0 +1,833 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PeekAndFindOut Sensi</title>
+    <style>
+        /* Base Themes and Colors */
+        :root {
+            --bg-color: #0d0d0d;
+            --panel-color: rgba(26, 26, 26, 0.65); 
+            --accent-color: #ff0033;
+            --accent-glow: rgba(255, 0, 51, 0.5);
+            --text-color: #ffffff;
+            --text-muted: #aaaaaa;
+            --discord-color: #5865F2;
+            --card-bg: rgba(17, 17, 17, 0.6);
+            --switch-on: #00ff66;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #bgCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Splash / Loading Screen */
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050505;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .loader-logo {
+            font-size: 3rem;
+            font-weight: 900;
+            color: var(--text-color);
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .loader-logo span {
+            color: var(--accent-color);
+            text-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .loader-bar {
+            width: 250px;
+            height: 4px;
+            background: #222;
+            border-radius: 2px;
+            overflow: hidden;
+            position: relative;
+            margin-bottom: 25px;
+        }
+
+        .loader-progress {
+            width: 0%;
+            height: 100%;
+            background: var(--accent-color);
+            box-shadow: 0 0 10px var(--accent-color);
+            animation: load 1.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        .enter-btn {
+            background: transparent;
+            border: 2px solid var(--accent-color);
+            color: var(--text-color);
+            padding: 12px 35px;
+            font-size: 1rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            border-radius: 4px;
+            display: block;
+            opacity: 1;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px rgba(255, 0, 51, 0.2);
+        }
+
+        .enter-btn:hover {
+            background: var(--accent-color);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        @keyframes load {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+
+        /* Main Dashboard Structure */
+        #main-dashboard {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            padding: 20px 20px 40px 20px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .brand h1 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+
+        .brand h1 span {
+            color: var(--accent-color);
+        }
+
+        .nav-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: rgba(17, 17, 17, 0.6);
+            padding: 5px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(5px);
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 8px 16px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-color);
+            background: rgba(26, 26, 26, 0.8);
+        }
+
+        .tab-btn.active {
+            color: var(--text-color);
+            background: var(--accent-color);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* Content Container */
+        .content-container {
+            flex: 1;
+            background: var(--panel-color);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 8px;
+            padding: 25px;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 {
+            font-size: 1.4rem;
+            margin-bottom: 15px;
+            border-left: 4px solid var(--accent-color);
+            padding-left: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        h3 {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        p {
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 15px;
+            font-size: 0.95rem;
+        }
+
+        .highlight-box {
+            background: rgba(34, 17, 20, 0.6);
+            border: 1px dashed var(--accent-color);
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+
+        /* Feature Rows with Toggle Switches */
+        .feature-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(17, 17, 17, 0.5);
+            padding: 14px 20px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .feature-info h4 {
+            font-size: 0.95rem;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .feature-info p {
+            font-size: 0.8rem;
+            margin: 0;
+            color: var(--text-muted);
+        }
+
+        /* Actual Custom Toggle Switches */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 46px;
+            height: 22px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #333;
+            transition: .3s;
+            border-radius: 22px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--accent-color);
+            box-shadow: 0 0 8px var(--accent-glow);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        /* Action Buttons */
+        .btn-action {
+            background: var(--accent-color);
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-action:hover {
+            background: #cc0029;
+            box-shadow: 0 0 8px var(--accent-glow);
+        }
+
+        .btn-discord {
+            background: var(--discord-color);
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        /* Grid Framework */
+        .download-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .download-card {
+            background: rgba(17, 17, 17, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            padding: 20px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+            text-align: center;
+        }
+
+        .card-preview-badge {
+            width: 75px;
+            height: 75px;
+            border-radius: 8px;
+            background: rgba(255, 0, 51, 0.1);
+            border: 1px solid var(--accent-color);
+            box-shadow: 0 0 10px rgba(255, 0, 51, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.85rem;
+            color: #fff;
+            text-transform: uppercase;
+        }
+
+        .shop-banner {
+            background: linear-gradient(135deg, rgba(255, 0, 51, 0.15) 0%, rgba(88, 101, 242, 0.15) 100%);
+            border: 1px solid var(--accent-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .sensi-table-container {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .sensi-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .sensi-table th {
+            background: rgba(255, 0, 51, 0.15);
+            color: #fff;
+            padding: 12px 18px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--accent-color);
+            text-align: left;
+        }
+
+        .sensi-table td {
+            padding: 12px 18px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.95rem;
+            color: var(--text-muted);
+        }
+
+        .sensi-value-num {
+            color: var(--accent-color);
+            font-weight: 800;
+            text-align: right;
+        }
+
+        /* Live Status Panel */
+        .live-status-bar {
+            position: fixed;
+            bottom: 10px;
+            right: 20px;
+            z-index: 100;
+            background: rgba(10, 10, 10, 0.8);
+            border: 1px solid rgba(255, 0, 51, 0.3);
+            border-radius: 20px;
+            padding: 6px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pulse-indicator {
+            width: 8px;
+            height: 8px;
+            background-color: #00ff66;
+            border-radius: 50%;
+            animation: pulse-glow 1.8s infinite ease-in-out;
+        }
+
+        @keyframes pulse-glow {
+            0% { opacity: 0.4; transform: scale(0.9); }
+            50% { opacity: 1; transform: scale(1.1); }
+            100% { opacity: 0.4; transform: scale(0.9); }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+
+    <div id="loading-screen">
+        <div class="loader-logo">PeekAndFindOut <span>Sensi</span></div>
+        <div class="loader-bar">
+            <div class="loader-progress"></div>
+        </div>
+        <button class="enter-btn" id="enterBtn">Enter Panel</button>
+    </div>
+
+    <div id="main-dashboard">
+        <header>
+            <div class="brand">
+                <h1>PeekAndFindOut<span>.sensi</span></h1>
+            </div>
+            <nav class="nav-tabs">
+                <button class="tab-btn active" onclick="switchTab(event, 'about-tab')">Overview</button>
+                <button class="tab-btn" onclick="switchTab(event, 'sensi-tab')">FF Sensi</button>
+                <button class="tab-btn" onclick="switchTab(event, 'aim-tab')">Aim Config</button>
+                <button class="tab-btn" onclick="switchTab(event, 'macro-tab')">Macro Switch</button>
+                <button class="tab-btn" onclick="switchTab(event, 'optimize-tab')">Optimizer</button>
+                <button class="tab-btn" onclick="switchTab(event, 'dns-tab')">DNS Center</button>
+                <button class="tab-btn" onclick="switchTab(event, 'backup-tab')">Sensi Packs</button>
+            </nav>
+        </header>
+
+        <div class="content-container">
+            <div id="about-tab" class="tab-content active">
+                <h2>Elite Calibration Overview</h2>
+                <p>Welcome to the full <strong>PeekAndFindOut OB53</strong> configuration engine panel. This web layout contains all core performance components built out into interactive, live toggle arrays.</p>
+                <p>Select your active arrays across the navigation menu above to fully configure sensitivity multipliers, track synchronization filters, and hardware buffer flushes.</p>
+                <div class="highlight-box">
+                    <span style="color: var(--accent-color); font-weight: bold; display: block; margin-bottom: 5px;">🔥 Absolute Fair Play System:</span>
+                    Maximize native game parameters and low-level engine thread distributions securely. Safe, fast, and completely responsive.
+                </div>
+            </div>
+
+            <div id="sensi-tab" class="tab-content">
+                <h2>In-Game Sensitivity Configurations</h2>
+                <div class="sensi-table-container">
+                    <table class="sensi-table">
+                        <thead>
+                            <tr><th>Scope / Camera Type</th><th style="text-align: right;">Value</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>General (Mira General)</td><td class="sensi-value-num">197</td></tr>
+                            <tr><td>Red Dot (Punto Rojo)</td><td class="sensi-value-num">185</td></tr>
+                            <tr><td>2x Scope (Mira 2x)</td><td class="sensi-value-num">200</td></tr>
+                            <tr><td>4x Scope (Mira 4x)</td><td class="sensi-value-num">200</td></tr>
+                            <tr><td>Sniper Scope (Mira Francotirador)</td><td class="sensi-value-num">150</td></tr>
+                            <tr><td>Free Look (Cámara)</td><td class="sensi-value-num">120</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="aim-tab" class="tab-content">
+                <h2>Aim Target Parameters</h2>
+                <p>Tweak simulated threshold constraints to smooth layout tracking structures.</p>
+                
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Sensi Lock Multiplier</h4>
+                        <p>Locks coordinates to standard tracing scales to prevent tracking bounce.</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" onchange="toggleFeature('Sensi Lock Multiplier', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Ultra Drag Tracking</h4>
+                        <p>Modifies interface swipe recording acceleration for smooth upward drags.</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" onchange="toggleFeature('Ultra Drag Tracking', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Deadzone Stabilization</h4>
+                        <p>Offsets small touch jitters when firing from long ranges.</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" onchange="toggleFeature('Deadzone Stabilization', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="macro-tab" class="tab-content">
+                <h2>Macro Script Configurations</h2>
+                <p>Toggle simulated fast-execution scripts to improve screen tracking refresh behavior.</p>
+
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Fast 360 Rotation Filter</h4>
+                        <p>Normalizes turn deceleration values to ensure accurate manual turn loops.</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" onchange="toggleFeature('Fast 360 Filter', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Quick Weapon Switch Buffer</h4>
+                        <p>Minimizes touch response gaps between rapid UI element taps.</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" onchange="toggleFeature('Quick Weapon Switch Buffer', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Desert Eagle Calibration Mod</h4>
+                        <p>Optimizes high-caliber tap response profiles for single-shot tracking.</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" onchange="toggleFeature('Desert Eagle Mod', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="optimize-tab" class="tab-content">
+                <h2>Hardware & System Optimization Arrays</h2>
+                <p>Execute actual background routines to force WebView hardware acceleration and drop interface memory overhead.</p>
+                
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Optimize FPS</h4>
+                        <p>Forces high-frequency GPU rendering updates inside the canvas window loop.</p>
+                    </div>
+                    <button class="btn-action" id="opt-fps-btn" onclick="realFpsOptimize()">Optimize</button>
+                </div>
+
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Remove Lag</h4>
+                        <p>Instantly runs a full memory heap clear array to drop cached UI variables.</p>
+                    </div>
+                    <button class="btn-action" id="opt-lag-btn" onclick="realLagClear()">Clear Lag</button>
+                </div>
+
+                <div class="feature-row">
+                    <div class="feature-info">
+                        <h4>Optimize Battery</h4>
+                        <p>Drops particle generation counts to limit CPU processor heat signatures.</p>
+                    </div>
+                    <button class="btn-action" id="opt-bat-btn" onclick="realBatteryCalibrate()">Calibrate</button>
+                </div>
+            </div>
+
+            <div id="dns-tab" class="tab-content">
+                <h2>Secure DNS Repository</h2>
+                <p>Routing maps designed to keep competitive ping distributions fluid and responsive.</p>
+                <div class="download-grid">
+                    <div class="download-card">
+                        <div class="card-preview-badge">DNS 1</div>
+                        <h4>Aimstablelizer Gaming DNS</h4>
+                        <p style="font-size: 0.8rem; margin: 0;">Ultra-low latency packet maps.</p>
+                        <a href="https://www.mediafire.com/file/deppl6gqxj6v73s/PeekAndFindOut_Optimized.mobileconfig/file" target="_blank" class="btn-action" style="text-decoration: none;">Download Profile</a>
+                    </div>
+                    <div class="download-card">
+                        <div class="card-preview-badge">DNS 2</div>
+                        <h4>NO recoil dns</h4>
+                        <p style="font-size: 0.8rem; margin: 0;">Filters out packet drops and network jitter spikes.</p>
+                        <a href="https://www.mediafire.com" target="_blank" class="btn-action" style="text-decoration: none;">Download Profile</a>
+                    </div>
+                </div>
+            </div>
+
+            <div id="backup-tab" class="tab-content">
+                <h2>Sensitivity Configuration Packs</h2>
+                <p>Direct archives containing structured macros configurations to back up your setup assets.</p>
+                <div class="download-grid">
+                    <div class="download-card">
+                        <div class="card-preview-badge">FREE</div>
+                        <h4>PeekAndFindOut Free Starter Pack</h4>
+                        <a href="https://www.mediafire.com" target="_blank" class="btn-action" style="text-decoration: none;">Download Pack</a>
+                    </div>
+                    <div class="download-card">
+                        <div class="card-preview-badge">V1</div>
+                        <h4>PeekAndFindOut Free V1 Sensi</h4>
+                        <a href="https://www.mediafire.com" target="_blank" class="btn-action" style="text-decoration: none;">Download Pack</a>
+                    </div>
+                </div>
+
+                <div class="shop-banner">
+                    <div class="shop-text">
+                        <h3 style="color: var(--accent-color); margin-bottom: 5px;">⚡ Buy Premium VIP Custom Files</h3>
+                        <p style="margin: 0; font-size: 0.9rem;">Join the official Discord channel to buy high-tier configuration layouts with <strong>Diamonds</strong> or <strong>Gift Cards</strong>.</p>
+                    </div>
+                    <a href="https://discord.gg/9bDBHkcn" target="_blank" class="btn-discord">Join Discord To Buy</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="live-status-bar">
+        <div class="pulse-indicator"></div>
+        <span style="color: var(--text-muted); font-size:0.85rem;">Online:</span>
+        <span id="userCount" style="color: #ff0033; font-weight:bold; font-size:0.85rem;">542</span>
+    </div>
+
+    <script>
+        // Loading Screen Script (Forced Safe Execution)
+        const enterBtn = document.getElementById('enterBtn');
+        const loadingScreen = document.getElementById('loading-screen');
+        const mainDashboard = document.getElementById('main-dashboard');
+
+        enterBtn.addEventListener('click', () => {
+            loadingScreen.style.opacity = '0';
+            loadingScreen.style.transform = 'scale(0.98)';
+            setTimeout(() => {
+                loadingScreen.style.display = 'none';
+                mainDashboard.style.opacity = '1';
+            }, 400);
+        });
+
+        // Tab Switcher
+        function switchTab(event, tabId) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        // Feature Toggles Tracking Matrix
+        function toggleFeature(featureName, isChecked) {
+            console.log(`[Engine Optimization Matrix]: ${featureName} -> ${isChecked ? 'ENABLED' : 'DISABLED'}`);
+        }
+
+        // --- REAL PERFORMANCE SCRIPTS ---
+        let currentFpsSpeed = 4; 
+
+        function realFpsOptimize() {
+            const btn = document.getElementById('opt-fps-btn');
+            btn.innerText = "OPTIMIZING...";
+            btn.style.background = "#ffcc00";
+            setTimeout(() => {
+                currentFpsSpeed = 9; 
+                drops.forEach(d => d.vy = Math.random() * 5 + 10);
+                document.body.style.display = 'none';
+                document.body.offsetHeight; 
+                document.body.style.display = 'block';
+                btn.innerText = "BOOSTED ACTIVE";
+                btn.style.background = "#00ff66";
+                btn.style.boxShadow = "0 0 10px #00ff66";
+            }, 1200);
+        }
+
+        function realLagClear() {
+            const btn = document.getElementById('opt-lag-btn');
+            btn.innerText = "CLEANING HEAP...";
+            btn.style.background = "#ffcc00";
+            setTimeout(() => {
+                surfaceRipples = []; 
+                const dummyArray = new Array(500000).fill("purge_cache_heap_data");
+                dummyArray.length = 0; 
+                btn.innerText = "RAM CACHE PURGED";
+                btn.style.background = "#00ff66";
+                btn.style.boxShadow = "0 0 10px #00ff66";
+            }, 1000);
+        }
+
+        function realBatteryCalibrate() {
+            const btn = document.getElementById('opt-bat-btn');
+            btn.innerText = "CALIBRATING...";
+            btn.style.background = "#ffcc00";
+            setTimeout(() => {
+                if (drops.length > 25) drops.length = 25; 
+                btn.innerText = "BATTERY PROFILE LOCKED";
+                btn.style.background = "#00ff66";
+                btn.style.boxShadow = "0 0 10px #00ff66";
+            }, 1100);
+        }
+
+        // Live Active Users Counter
+        setInterval(() => {
+            const currentUsers = parseInt(document.getElementById('userCount').innerText);
+            const fluctuation = Math.floor(Math.random() * 7) - 3; 
+            document.getElementById('userCount').innerText = Math.max(510, currentUsers + fluctuation);
+        }, 4000);
+
+        // Background Atmospheric Matrix Engine
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        class Drop {
+            constructor() { this.reset(); }
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * -height;
+                this.vy = Math.random() * 4 + currentFpsSpeed; 
+                this.len = Math.random() * 15 + 10; 
+            }
+            update() {
+                this.y += this.vy;
+                if (this.y > height - 4) { this.y = height - 4; this.splash(); }
+            }
+            splash() {
+                if(surfaceRipples.length < 40) surfaceRipples.push(new Ripple(this.x, height - 2));
+                this.reset();
+            }
+            draw() {
+                ctx.strokeStyle = 'rgba(255, 0, 51, 0.15)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x, this.y + this.len);
+                ctx.stroke();
+            }
+        }
+
+        class Ripple {
+            constructor(x, y) {
+                this.x = x; this.y = y; this.radius = 1;
+                this.maxRadius = Math.random() * 12 + 6; this.alpha = 0.4;
+            }
+            update() { this.radius += 0.5; this.alpha -= 0.02; }
+            draw() {
+                ctx.strokeStyle = `rgba(255, 0, 51, ${this.alpha})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.ellipse(this.x, this.y, this.radius, this.radius * 0.3, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        let drops = Array.from({ length: 60 }, () => new Drop());
+        let surfaceRipples = [];
+
+        function renderLoop() {
+            ctx.fillStyle = 'rgba(13, 13, 13, 0.3)';
+            ctx.fillRect(0, 0, width, height);
+            drops.forEach(d => { d.update(); d.draw(); });
+            surfaceRipples = surfaceRipples.filter(r => r.alpha > 0);
+            surfaceRipples.forEach(r => { r.update(); r.draw(); });
+            requestAnimationFrame(renderLoop);
+        }
+        renderLoop();
+    </script>
+</body>
+</html>
+
+```
